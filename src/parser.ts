@@ -143,3 +143,86 @@ function isSectionHeader(line: string): string | undefined {
   }
   return undefined;
 }
+
+/**
+ * Parses a `.env.example` file into structured variable definitions,
+ * preserving leading comments, inline annotations, defaults, and sections.
+ */
+export function parseEnvExample(content: string): ParsedEnvExample {
+  const normalized = content.replace(/\r\n/g, '\n').replace(/\r/g, '\n');
+  const lines = normalized.split('\n');
+
+  const variables: EnvExampleVariable[] = [];
+  const byKey = new Map<string, EnvExampleVariable>();
+
+  let pendingComments: string[] = [];
+  let currentSection: string | undefined;
+
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i] ?? '';
+    const trimmed = line.trim();
+
+    // Blank line resets pending comment block
+    if (trimmed === '') {
+      pendingComments = [];
+      continue;
+    }
+
+    // Comment line
+    if (trimmed.startsWith('#')) {
+      const section = isSectionHeader(trimmed);
+      if (section) {
+        currentSection = section;
+        pendingComments = [];
+      } else {
+        pendingComments.push(trimmed);
+      }
+      continue;
+    }
+
+    const match = ENV_LINE_RE.exec(trimmed);
+    if (!match || !match[1]) {
+      pendingComments = [];
+      continue;
+    }
+
+    const key = match[1];
+    const rest = match[2] ?? '';
+    const { value, nextIndex } = parseRawValue(rest, lines, i);
+
+    const annotations = parseAnnotations(pendingComments);
+    const hasDefault = value !== '';
+    const defaultValue = hasDefault ? value : undefined;
+
+    let required: boolean;
+    if (annotations.required !== undefined) {
+      required = annotations.required;
+    } else if (annotations.optional) {
+      required = false;
+    } else {
+      required = !hasDefault;
+    }
+
+    const variable: EnvExampleVariable = {
+      key,
+      defaultValue,
+      comment:
+        annotations.cleanedLines.length > 0
+          ? annotations.cleanedLines.join('\n')
+          : undefined,
+      rawComments: [...pendingComments],
+      required,
+      secret: annotations.secret,
+      stub: annotations.stub,
+      type: annotations.type,
+      section: currentSection,
+      line: i + 1,
+    };
+
+    variables.push(variable);
+    byKey.set(key, variable);
+    pendingComments = [];
+    i = nextIndex;
+  }
+
+  return { variables, byKey };
