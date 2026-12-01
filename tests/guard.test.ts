@@ -1,4 +1,4 @@
-﻿import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -54,3 +54,73 @@ EG_OPT=
 
     const dtsContent = await readFile(join(tempDir, 'env.d.ts'), 'utf8');
     expect(dtsContent).toContain('EG_PORT?: string;');
+    expect(dtsContent).toContain('EG_TOKEN: string;');
+    expect(dtsContent).toContain('EG_OPT?: string;');
+  });
+
+  it('preserves existing .env comments and values when appending missing keys', async () => {
+    savedEnvKeys.push('EG_EXISTING', 'EG_ADDED');
+
+    await writeFile(
+      join(tempDir, '.env.example'),
+      `
+EG_EXISTING=default
+EG_ADDED=42
+`,
+      'utf8',
+    );
+
+    await writeFile(
+      join(tempDir, '.env'),
+      `# Keep my custom comment
+EG_EXISTING=my-custom-value
+`,
+      'utf8',
+    );
+
+    const result = await guardEnv({
+      cwd: tempDir,
+      yes: true,
+    });
+
+    expect(result.addedKeys).toEqual(['EG_ADDED']);
+    expect(result.values.EG_EXISTING).toBe('my-custom-value');
+    expect(result.values.EG_ADDED).toBe('42');
+
+    const envContent = await readFile(join(tempDir, '.env'), 'utf8');
+    expect(envContent).toContain('# Keep my custom comment');
+    expect(envContent).toContain('EG_EXISTING=my-custom-value');
+    expect(envContent).toContain('EG_ADDED=42');
+  });
+
+  it('respects overrideProcessEnv: false', async () => {
+    savedEnvKeys.push('EG_KEEP');
+    process.env.EG_KEEP = 'pre-existing';
+
+    await writeFile(join(tempDir, '.env.example'), 'EG_KEEP=from-file\n', 'utf8');
+    await writeFile(join(tempDir, '.env'), 'EG_KEEP=from-file\n', 'utf8');
+
+    await guardEnv({
+      cwd: tempDir,
+      overrideProcessEnv: false,
+    });
+
+    expect(process.env.EG_KEEP).toBe('pre-existing');
+  });
+
+  it('fails fast in strict mode or check mode when variables are missing', async () => {
+    await writeFile(join(tempDir, '.env.example'), 'EG_REQUIRED=\n', 'utf8');
+
+    await expect(
+      guardEnv({ cwd: tempDir, strict: true }),
+    ).rejects.toThrow(EnvGuardError);
+
+    await expect(
+      guardEnv({ cwd: tempDir, check: true }),
+    ).rejects.toThrow(EnvGuardError);
+
+    await expect(
+      guardEnv({ cwd: tempDir, yes: true }),
+    ).rejects.toThrow(EnvGuardError);
+  });
+});
