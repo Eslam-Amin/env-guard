@@ -1,4 +1,4 @@
-﻿import pc from 'picocolors';
+import pc from 'picocolors';
 import { EnvGuardError, guardEnv } from './index.js';
 import type { GuardEnvOptions } from './types.js';
 
@@ -79,3 +79,53 @@ export function parseCliArgs(argv: string[]): ParsedCliArgs {
     }
   }
 
+  return { help, version, options };
+}
+
+async function main(): Promise<void> {
+  try {
+    const { help, version, options } = parseCliArgs(process.argv.slice(2));
+
+    if (help) {
+      printHelp();
+      return;
+    }
+
+    if (version) {
+      console.log(VERSION);
+      return;
+    }
+
+    const result = await guardEnv(options);
+
+    if (options.check) {
+      console.log(pc.green('✓ Environment check passed.'));
+    } else if (result.healed) {
+      const parts: string[] = [];
+      if (result.addedKeys.length > 0) {
+        parts.push(`added ${result.addedKeys.join(', ')}`);
+      }
+      if (result.updatedKeys.length > 0) {
+        parts.push(`updated ${result.updatedKeys.join(', ')}`);
+      }
+      console.log(pc.green(`✓ Synced .env (${parts.join('; ')}).`));
+    } else {
+      console.log(pc.green('✓ Environment is up to date.'));
+    }
+
+    if (result.typesGeneratedPath) {
+      console.log(
+        pc.cyan(`✓ Generated TypeScript declarations at ${result.typesGeneratedPath}`),
+      );
+    }
+  } catch (err) {
+    if (err instanceof EnvGuardError) {
+      console.error(pc.red(`✖ ${err.message}`));
+      process.exit(err.exitCode);
+    }
+    console.error(pc.red(`✖ Unexpected error: ${(err as Error).message}`));
+    process.exit(1);
+  }
+}
+
+void main();
