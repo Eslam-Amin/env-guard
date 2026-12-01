@@ -1,4 +1,4 @@
-﻿import type {
+import type {
   DiffIssue,
   EnvDiffResult,
   EnvValueType,
@@ -46,3 +46,68 @@ export function validateEnvValue(
   }
 }
 
+/**
+ * Compares a parsed `.env.example` against a parsed `.env` (or `null` if `.env` does not exist).
+ */
+export function diffEnv(
+  example: ParsedEnvExample,
+  env: ParsedEnvFile | null,
+): EnvDiffResult {
+  const envExists = env !== null;
+  const envValues = env?.values ?? {};
+  const issues: DiffIssue[] = [];
+  const validKeys: string[] = [];
+
+  for (const variable of example.variables) {
+    const hasKey = Object.prototype.hasOwnProperty.call(envValues, variable.key);
+
+    if (!hasKey) {
+      issues.push({
+        key: variable.key,
+        reason: 'missing',
+        variable,
+      });
+      continue;
+    }
+
+    const currentValue = envValues[variable.key] ?? '';
+
+    if (currentValue === '') {
+      if (variable.required) {
+        issues.push({
+          key: variable.key,
+          reason: 'empty_required',
+          variable,
+          currentValue,
+        });
+      } else {
+        validKeys.push(variable.key);
+      }
+      continue;
+    }
+
+    const validationError = validateEnvValue(currentValue, variable.type);
+    if (validationError) {
+      issues.push({
+        key: variable.key,
+        reason: 'invalid_type',
+        variable,
+        currentValue,
+        validationError,
+      });
+      continue;
+    }
+
+    validKeys.push(variable.key);
+  }
+
+  const extraKeys = (env?.keys ?? []).filter((key) => !example.byKey.has(key));
+
+  return {
+    envExists,
+    issues,
+    extraKeys,
+    validKeys,
+    isHealthy: envExists && issues.length === 0,
+  };
+}
