@@ -134,3 +134,12 @@ function parseAnnotations(commentLines: string[]): ParsedAnnotations {
 
   return { required, optional, secret, stub, type, cleanedLines };
 }
+
+function isSectionHeader(line: string): string | undefined {
+  const stripped = line.replace(/^#+\s*/, '').trim();
+  if (/^[-=*]{2,}.*[-=*]{2,}$/.test(stripped) || /^[-=*]{2,}\s+\S+/.test(stripped)) {
+    const match = SECTION_HEADER_RE.exec(stripped);
+    return match?.[1]?.trim() || undefined;
+  }
+  return undefined;
+}
