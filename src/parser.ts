@@ -74,3 +74,63 @@ function parseRawValue(
 
   return { value: value.trim(), nextIndex: startIndex };
 }
+
+interface ParsedAnnotations {
+  required?: boolean;
+  optional?: boolean;
+  secret: boolean;
+  stub?: string;
+  type?: EnvValueType;
+  cleanedLines: string[];
+}
+
+function parseAnnotations(commentLines: string[]): ParsedAnnotations {
+  let required: boolean | undefined;
+  let optional: boolean | undefined;
+  let secret = false;
+  let stub: string | undefined;
+  let type: EnvValueType | undefined;
+  const cleanedLines: string[] = [];
+
+  for (const raw of commentLines) {
+    let text = raw.replace(/^#+\s?/, '').trim();
+    if (!text) continue;
+
+    // Extract inline or standalone annotations
+    if (/@required\b/i.test(text)) {
+      required = true;
+      text = text.replace(/@required\b/gi, '').trim();
+    }
+    if (/@optional\b/i.test(text)) {
+      optional = true;
+      text = text.replace(/@optional\b/gi, '').trim();
+    }
+    if (/@secret\b/i.test(text)) {
+      secret = true;
+      text = text.replace(/@secret\b/gi, '').trim();
+    }
+
+    const stubMatch = /@stub=(?:"([^"]*)"|'([^']*)'|(\S+))/i.exec(text);
+    if (stubMatch) {
+      stub = stubMatch[1] ?? stubMatch[2] ?? stubMatch[3] ?? '';
+      text = text.replace(stubMatch[0], '').trim();
+    }
+
+    const typeMatch = /@type=(\S+)/i.exec(text);
+    if (typeMatch && typeMatch[1]) {
+      const candidate = typeMatch[1].toLowerCase() as EnvValueType;
+      if (VALID_TYPES.has(candidate)) {
+        type = candidate;
+      }
+      text = text.replace(typeMatch[0], '').trim();
+    }
+
+    // Clean up trailing/leading punctuation left over after stripping tags
+    text = text.replace(/^[\s,;|:-]+|[\s,;|:-]+$/g, '').trim();
+    if (text) {
+      cleanedLines.push(text);
+    }
+  }
+
+  return { required, optional, secret, stub, type, cleanedLines };
+}
