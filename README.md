@@ -2,17 +2,27 @@
 
 Interactive, self-healing `.env` synchronizer and pre-flight environment validator for **Node.js** and **NestJS** applications.
 
-## Why `env-guard` alongside Zod?
+## Why `env-guard` Instead of a Passive Validator?
 
-Passive schema validators (like **Zod**, **Joi**, or **envalid**) simply **crash** your app when an environment variable is missing—leaving every developer on the team to manually hunt through `.env.example`, Slack messages, or wikis to figure out what `STRIPE_WEBHOOK_SECRET` should be.
+Traditional environment validator packages only **read and crash**: when a variable is missing or `.env` hasn't been created yet, they throw an error and exit—leaving every developer on the team to manually copy `.env.example`, hunt through docs or Slack messages, edit `.env` by hand, and restart the app.
 
-`env-guard` sits **in front of** your app (and your Zod/ConfigModule schema):
+`env-guard` turns environment validation into a **self-healing pre-flight workflow**:
 
-1. Compares `.env.example` against `.env`.
-2. Reads the contextual `#` comments and lightweight annotations directly from `.env.example`.
-3. **Interactively prompts** the developer in the terminal to fill in missing/invalid keys (with masked input for `@secret`, one-keystroke `@stub` values, and `@type` validation).
-4. **Safely writes** new values to `.env` without touching existing comments or values, and reloads them into `process.env` so your app keeps booting.
-5. In **CI/CD** (`CI=true` or `--ci` / `--strict`), it fails fast with a clear report and exit code `1`.
+1. **Zero-friction onboarding:** Compares `.env.example` against `.env` and creates or updates `.env` automatically.
+2. **Context right in the terminal:** Reads `#` comments and lightweight annotations (`@required`, `@optional`, `@secret`, `@stub`, `@type`) directly from `.env.example`—no duplicated schema to keep in sync.
+3. **Interactive self-healing:** Prompts the developer in the terminal (with masked `@secret` input, one-keystroke `@stub` values, and `@type` validation), writes safely to `.env` without touching existing comments or values, and reloads `process.env` so the app keeps booting.
+4. **Strict in CI/CD:** In non-interactive environments (`CI=true`, `--ci`, or `--strict`), fails fast with a clear, formatted report and exit code `1`.
+
+| Capability | Passive Validator Packages | `env-guard` |
+| --- | --- | --- |
+| Missing `.env` file | Crashes on startup | Offers to create `.env` from `.env.example` |
+| Missing or empty variable | Crashes with error stack | Prompts interactively with `#` comment context |
+| Local dev mock/stub values | Manual copy-paste | One-keystroke `@stub` or `--yes` auto-fill |
+| Secret input handling | Plaintext manual file editing | Masked terminal input (`@secret`) |
+| Safe `.env` updates | None (read-only) | Appends/updates in place without losing comments |
+| Hot `process.env` reload | Requires manual app restart | Populates `process.env` immediately so app boots |
+| TypeScript `process.env` types | Manual `env.d.ts` maintenance | Auto-generates `env.d.ts` (`--types`) |
+| CI/CD enforcement | Fails with exit code `1` | Fails fast with `--ci` / `--strict` (`CI=true`) |
 
 ---
 
