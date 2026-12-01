@@ -1,4 +1,4 @@
-﻿import type {
+import type {
   EnvExampleVariable,
   EnvValueType,
   ParsedEnvExample,
@@ -226,3 +226,41 @@ export function parseEnvExample(content: string): ParsedEnvExample {
   }
 
   return { variables, byKey };
+}
+
+/**
+ * Parses an existing `.env` file into a key-value map and ordered key list.
+ */
+export function parseEnvFile(content: string): ParsedEnvFile {
+  const normalized = content.replace(/\r\n/g, '\n').replace(/\r/g, '\n');
+  const lines = normalized.split('\n');
+
+  const values: Record<string, string> = {};
+  const keys: string[] = [];
+
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i] ?? '';
+    const trimmed = line.trim();
+
+    if (trimmed === '' || trimmed.startsWith('#')) {
+      continue;
+    }
+
+    const match = ENV_LINE_RE.exec(trimmed);
+    if (!match || !match[1]) {
+      continue;
+    }
+
+    const key = match[1];
+    const rest = match[2] ?? '';
+    const { value, nextIndex } = parseRawValue(rest, lines, i);
+
+    if (!(key in values)) {
+      keys.push(key);
+    }
+    values[key] = value;
+    i = nextIndex;
+  }
+
+  return { values, keys };
+}
