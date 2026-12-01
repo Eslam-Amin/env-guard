@@ -1,4 +1,4 @@
-﻿import 'reflect-metadata';
+import 'reflect-metadata';
 import { Inject, Injectable, Module } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
@@ -62,3 +62,32 @@ NEST_APP_NAME=my-nest-app
     expect(process.env.NEST_PORT).toBe('3005');
 
     await app.close();
+  });
+
+  it('initializes via forRootAsync()', async () => {
+    @Module({
+      imports: [
+        EnvGuardModule.forRootAsync({
+          useFactory: async () => ({
+            cwd: tempDir,
+            yes: true,
+            silent: true,
+          }),
+        }),
+      ],
+    })
+    class AsyncTestModule {}
+
+    const app = await NestFactory.createApplicationContext(AsyncTestModule, {
+      logger: false,
+    });
+
+    const service = app.get(EnvGuardService);
+    expect(service.getAll()).toEqual({
+      NEST_PORT: '3005',
+      NEST_APP_NAME: 'my-nest-app',
+    });
+
+    await app.close();
+  });
+});
