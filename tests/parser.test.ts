@@ -1,4 +1,4 @@
-﻿import { describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { parseEnvExample, parseEnvFile } from '../src/parser.js';
 
 describe('parseEnvExample', () => {
@@ -119,3 +119,28 @@ line2"
   it('resets pending comments on blank lines', () => {
     const content = `
 # Orphan comment
+
+PORT=3000
+`;
+    const parsed = parseEnvExample(content);
+    expect(parsed.byKey.get('PORT')?.comment).toBeUndefined();
+  });
+});
+
+describe('parseEnvFile', () => {
+  it('parses existing .env values and preserves key order', () => {
+    const content = `
+# Existing comment
+FOO=bar
+export BAZ="qux=123"
+EMPTY=
+`;
+    const parsed = parseEnvFile(content);
+    expect(parsed.keys).toEqual(['FOO', 'BAZ', 'EMPTY']);
+    expect(parsed.values).toEqual({
+      FOO: 'bar',
+      BAZ: 'qux=123',
+      EMPTY: '',
+    });
+  });
+});
