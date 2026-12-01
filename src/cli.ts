@@ -23,3 +23,59 @@ ${pc.bold('Options:')}
   -h, --help         Show this help message
   -v, --version      Show version number
 `);
+}
+
+interface ParsedCliArgs {
+  help: boolean;
+  version: boolean;
+  options: GuardEnvOptions;
+}
+
+export function parseCliArgs(argv: string[]): ParsedCliArgs {
+  const options: GuardEnvOptions = {};
+  let help = false;
+  let version = false;
+
+  for (let i = 0; i < argv.length; i++) {
+    const arg = argv[i];
+    if (!arg) continue;
+
+    if (arg === '-h' || arg === '--help') {
+      help = true;
+    } else if (arg === '-v' || arg === '--version') {
+      version = true;
+    } else if (arg === '--ci' || arg === '--strict') {
+      options.strict = true;
+    } else if (arg === '-y' || arg === '--yes') {
+      options.yes = true;
+    } else if (arg === '--check') {
+      options.check = true;
+    } else if (arg === '--no-warn-extra') {
+      options.warnExtra = false;
+    } else if (arg === '--example') {
+      const next = argv[++i];
+      if (!next) throw new EnvGuardError('Missing value for --example');
+      options.examplePath = next;
+    } else if (arg.startsWith('--example=')) {
+      options.examplePath = arg.slice('--example='.length);
+    } else if (arg === '--env') {
+      const next = argv[++i];
+      if (!next) throw new EnvGuardError('Missing value for --env');
+      options.envPath = next;
+    } else if (arg.startsWith('--env=')) {
+      options.envPath = arg.slice('--env='.length);
+    } else if (arg === '--types') {
+      const next = argv[i + 1];
+      if (next && !next.startsWith('-')) {
+        options.generateTypes = next;
+        i++;
+      } else {
+        options.generateTypes = true;
+      }
+    } else if (arg.startsWith('--types=')) {
+      options.generateTypes = arg.slice('--types='.length) || true;
+    } else {
+      throw new EnvGuardError(`Unknown option: ${arg}`);
+    }
+  }
+
