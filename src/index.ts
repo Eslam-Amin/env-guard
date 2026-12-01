@@ -45,3 +45,13 @@ function formatFailureReport(issues: DiffIssue[], envExists: boolean): string {
   }
   return lines.join('\n');
 }
+
+function populateEnv(
+  values: Record<string, string>,
+  override: boolean,
+): void {
+  for (const [key, value] of Object.entries(values)) {
+    if (override || process.env[key] === undefined) {
+      process.env[key] = value;
+    }
+  }
