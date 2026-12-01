@@ -1,4 +1,4 @@
-﻿import {
+import {
   type DynamicModule,
   Inject,
   Injectable,
@@ -75,5 +75,60 @@ export class EnvGuardService {
    */
   getVariables(): EnvExampleVariable[] {
     return this.result.variables;
+  }
+}
+
+@Module({})
+export class EnvGuardModule {
+  /**
+   * Synchronizes and validates `.env` during NestJS module initialization.
+   */
+  static forRoot(options: EnvGuardModuleOptions = {}): DynamicModule {
+    const { isGlobal = true, ...guardOptions } = options;
+
+    const resultProvider: Provider = {
+      provide: ENV_GUARD_RESULT,
+      useFactory: async (): Promise<GuardEnvResult> => {
+        return guardEnv(guardOptions);
+      },
+    };
+
+    return {
+      module: EnvGuardModule,
+      global: isGlobal,
+      providers: [resultProvider, EnvGuardService],
+      exports: [ENV_GUARD_RESULT, EnvGuardService],
+    };
+  }
+
+  /**
+   * Asynchronously configures and runs `guardEnv()` during NestJS module initialization.
+   */
+  static forRootAsync(options: EnvGuardModuleAsyncOptions): DynamicModule {
+    const isGlobal = options.isGlobal ?? true;
+
+    const optionsProvider: Provider = {
+      provide: ENV_GUARD_OPTIONS,
+      useFactory: options.useFactory,
+      inject: options.inject ?? [],
+    };
+
+    const resultProvider: Provider = {
+      provide: ENV_GUARD_RESULT,
+      useFactory: async (
+        guardOptions: GuardEnvOptions,
+      ): Promise<GuardEnvResult> => {
+        return guardEnv(guardOptions);
+      },
+      inject: [ENV_GUARD_OPTIONS],
+    };
+
+    return {
+      module: EnvGuardModule,
+      global: isGlobal,
+      imports: options.imports ?? [],
+      providers: [optionsProvider, resultProvider, EnvGuardService],
+      exports: [ENV_GUARD_RESULT, EnvGuardService],
+    };
   }
 }
