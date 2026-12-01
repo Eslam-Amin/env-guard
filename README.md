@@ -1,10 +1,10 @@
-﻿# env-guard
+# env-guard
 
 Interactive, self-healing `.env` synchronizer and pre-flight environment validator for **Node.js** and **NestJS** applications.
 
 ## Why `env-guard` alongside Zod?
 
-Passive schema validators (like **Zod**, **Joi**, or **envalid**) simply **crash** your app when an environment variable is missingâ€”leaving every developer on the team to manually hunt through `.env.example`, Slack messages, or wikis to figure out what `STRIPE_WEBHOOK_SECRET` should be.
+Passive schema validators (like **Zod**, **Joi**, or **envalid**) simply **crash** your app when an environment variable is missing—leaving every developer on the team to manually hunt through `.env.example`, Slack messages, or wikis to figure out what `STRIPE_WEBHOOK_SECRET` should be.
 
 `env-guard` sits **in front of** your app (and your Zod/ConfigModule schema):
 
@@ -22,7 +22,7 @@ Passive schema validators (like **Zod**, **Joi**, or **envalid**) simply **crash
 npm install env-guard
 ```
 
-> `@nestjs/common` and `reflect-metadata` are optional `peerDependencies`â€”plain Node.js users never need to install NestJS.
+> `@nestjs/common` and `reflect-metadata` are optional `peerDependencies`—plain Node.js users never need to install NestJS.
 
 ---
 
@@ -81,3 +81,94 @@ npx env-guard [options]
 Add a pre-flight check to your CI pipeline:
 
 ```yaml
+- name: Validate environment template
+  run: npx env-guard --ci --env .env.ci
+```
+
+Or run `npx env-guard --check` in `package.json` scripts.
+
+---
+
+## Programmatic Node.js API
+
+Call `guardEnv()` at the very top of your entrypoint (Express, Fastify, Next.js, or custom scripts):
+
+```ts
+import { guardEnv } from 'env-guard';
+
+await guardEnv({
+  examplePath: '.env.example',
+  envPath: '.env',
+  strict: process.env.CI === 'true',
+  generateTypes: true,
+  populateProcessEnv: true,
+});
+```
+
+Lower-level utilities are also exported for custom workflows:
+
+```ts
+import {
+  parseEnvExample,
+  parseEnvFile,
+  diffEnv,
+  writeEnvValues,
+  generateEnvTypes,
+} from 'env-guard';
+```
+
+---
+
+## NestJS Integration (`env-guard/nest`)
+
+### Option 1: Pre-bootstrap (Recommended with `@nestjs/config`)
+
+Calling `guardEnv()` before `NestFactory.create()` ensures `.env` exists and `process.env` is populated **before** `ConfigModule.forRoot()` reads it:
+
+```ts
+import { NestFactory } from '@nestjs/core';
+import { guardEnv } from 'env-guard';
+import { AppModule } from './app.module';
+
+async function bootstrap() {
+  await guardEnv();
+  const app = await NestFactory.create(AppModule);
+  await app.listen(process.env.PORT ?? 3000);
+}
+bootstrap();
+```
+
+### Option 2: `EnvGuardModule.forRoot()` / `forRootAsync()`
+
+Register `EnvGuardModule` in your root module to run `guardEnv()` during NestJS initialization and inject `EnvGuardService`:
+
+```ts
+import { Module } from '@nestjs/common';
+import { EnvGuardModule } from 'env-guard/nest';
+
+@Module({
+  imports: [
+    EnvGuardModule.forRoot({
+      isGlobal: true,
+      generateTypes: 'src/env.d.ts',
+    }),
+  ],
+})
+export class AppModule {}
+```
+
+Inject `EnvGuardService` anywhere in your app:
+
+```ts
+import { Injectable } from '@nestjs/common';
+import { EnvGuardService } from 'env-guard/nest';
+
+@Injectable()
+export class AppService {
+  constructor(private readonly envGuard: EnvGuardService) {}
+
+  getPort(): string {
+    return this.envGuard.getOrThrow('PORT');
+  }
+}
+```
